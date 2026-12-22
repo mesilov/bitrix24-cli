@@ -3,5 +3,5 @@
 - [x] 1.2 Добавить запись в CHANGELOG со ссылкой на #245.
 
 ## 2. Verification
-- [ ] 2.1 `composer audit --locked` без записей; линтеры, проверка лицензий и unit-тесты проходят.
-- [ ] 2.2 Strict OpenSpec validate; проверить согласованность change ↔ issue ↔ CHANGELOG перед MR в dev.
+- [x] 2.1 `composer audit --locked` без записей; линтеры, проверка лицензий и unit-тесты проходят.
+- [x] 2.2 Strict OpenSpec validate; проверить согласованность change ↔ issue ↔ CHANGELOG перед MR в dev.
