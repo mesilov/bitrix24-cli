@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bitrix24 CLI"
+  short_description: "Задачи, чаты и База знаний Битрикс24 через b24cli"
+  default_prompt: "Используй $bitrix24-cli для работы с задачами и чатами Битрикс24 через b24cli."

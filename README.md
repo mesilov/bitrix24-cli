@@ -2,7 +2,8 @@
 
 Автоматизируйте работу с задачами из терминала и AI-агентов: управляйте задачами,
 находите сотрудников и получайте результаты в JSON. Для работы агента доступен
-[готовый скилл](https://github.com/mesilov/bitrix24-cli-skill).
+[готовый скилл](https://github.com/mesilov/bitrix24-cli/tree/main/skills/bitrix24-cli)
+([установка](docs/agent-skill.md)).
 
 [![Allowed licenses](https://github.com/mesilov/bitrix24-cli/actions/workflows/license-check.yml/badge.svg?branch=dev&event=push)](https://github.com/mesilov/bitrix24-cli/actions/workflows/license-check.yml?query=branch%3Adev+event%3Apush)
 [![PHP-CS-Fixer](https://github.com/mesilov/bitrix24-cli/actions/workflows/php-cs-fixer.yml/badge.svg?branch=dev&event=push)](https://github.com/mesilov/bitrix24-cli/actions/workflows/php-cs-fixer.yml?query=branch%3Adev+event%3Apush)
