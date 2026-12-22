@@ -91,7 +91,7 @@ def main():
                      'Версия: ' + args.expected_version, 'Maksim Mesilov',
                      'bitrix24-cli-license', 'BSD-3-Clause',
                      'https://github.com/mesilov/bitrix24-cli',
-                     'https://github.com/mesilov/bitrix24-cli-skill']:
+                     'https://github.com/mesilov/bitrix24-cli/tree/main/skills/bitrix24-cli']:
             check(text in about, 'About omits ' + text)
         help_text = invoke('--help')
         check(help_text == invoke('-h'), 'Root help forms differ')

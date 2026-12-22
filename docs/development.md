@@ -227,6 +227,14 @@ b24cli task:show 123 --select auditors.name --select auditors.email --json
 
 Корневые participant selects означают `id/name`; name составляется из NAME/SECOND_NAME/LAST_NAME. Дополнительно поддержаны `.email`, `.gender`, `.externalAuthId`; неподдержанные projections отклоняются до подключения. Для имён достаточно scope `user_brief`, для email нужен `user_basic` или `user` ([user scopes](https://apidocs.bitrix24.com/api-reference/user/user-scope.html), [user.get](https://apidocs.bitrix24.com/api-reference/user/user-get.html)). Запрашиваются только выбранные поля, порциями до 50 ID, budget 10000. Для ID-only и пустых списков user.get не вызывается. Недоступные users/поля сохраняют карточку и известные ID, null и partial/exit3. `strict-rest3` отклоняет enriched plan до первого запроса; обычная карточка остаётся одним REST3 чтением.
 
+## Агентский скилл
+
+Пользовательский скилл лежит в `skills/bitrix24-cli/` и описывает команды этого
+checkout. `AgentSkillTest` в `make unit` сверяет его с приложением: в карте
+`references/commands.md` есть каждая публичная команда, упомянутые команды и флаги
+существуют, относительные ссылки не выходят за пределы пакета. При изменении команды
+или флага обновите скилл в том же MR. Установка — в [руководстве](agent-skill.md).
+
 ## Параллельная работа в Git worktree
 
 Для каждой задачи создавайте отдельный worktree от актуальной `dev`. Например, из чистого checkout `dev`, обновлённого fast-forward:

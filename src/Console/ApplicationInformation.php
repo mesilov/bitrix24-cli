@@ -15,7 +15,7 @@ final class ApplicationInformation
     public const AUTHOR = 'Maksim Mesilov';
     public const LICENSE = 'bitrix24-cli-license (основана на BSD-3-Clause)';
     public const REPOSITORY = 'https://github.com/mesilov/bitrix24-cli';
-    public const SKILL = 'https://github.com/mesilov/bitrix24-cli-skill';
+    public const SKILL = 'https://github.com/mesilov/bitrix24-cli/tree/main/skills/bitrix24-cli';
 
     public function about(Application $application, OutputInterface $output): void
     {
