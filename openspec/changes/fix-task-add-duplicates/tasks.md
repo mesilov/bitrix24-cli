@@ -17,4 +17,4 @@
 - [x] 3.1 Правило в `skills/bitrix24-cli/SKILL.md` (раздел «Интерпретация транспорта») про `reconciliation` после `task:add`; раздел в `docs/task-usage.md`, ссылка в `docs/development.md`, маршрут в `docs/auth-scopes.md`.
 - [x] 3.2 Запись в `CHANGELOG.md` со ссылкой на #240.
 - [x] 3.3 Полный прогон unit-тестов, php-cs-fixer, phpstan, rector; `openspec validate fix-task-add-duplicates`.
-- [ ] 3.4 Раздел `## OpenSpec` в issue #240 и MR в `dev`.
+- [x] 3.4 Раздел `## OpenSpec` в issue #240 и MR в `dev`.
