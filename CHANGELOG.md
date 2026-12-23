@@ -50,6 +50,8 @@
 
 ### Исправлено
 
+- Устранены 31 записей `composer audit` в пяти зависимостях: `symfony/http-client`, `symfony/http-foundation` и `symfony/mime` 8.1.15, `nesbot/carbon` 3.16.1, `giggsey/libphonenumber-for-php` 9.0.46. Поведение команд не меняется. [#245](https://github.com/mesilov/bitrix24-cli/issues/245)
+
 - **`task:chat:send` возвращает ID отправленного сообщения:** метод `tasks.task.chat.message.send` отвечает только `true`, поэтому CLI до записи проверяет привязку чата к задаче и запоминает последнее сообщение, а после единственной отправки находит единственное новое сообщение пользователя подключения с тем же текстом. `data.operation` содержит `messageId` (он же `resourceId`), `chatId`, `dialogId` и `readback: verified`; при неоднозначном или неудачном сопоставлении — код 3, `reason=readback-unverified`, кандидаты в `data.readback`, без повторной отправки. `task:chat:update` дополнительно возвращает `chatId` и `messageId`. Команде теперь нужно право вебхука `im`. Готовая ссылка на сообщение не формируется: её формат не описан в документации REST. OpenSpec change `return-task-chat-message-id`. [#223](https://github.com/mesilov/bitrix24-cli/issues/223)
 
 - Архивирован OpenSpec change `add-time-entry-created-date` (дата записи времени `--created-date`); требования синхронизированы в основную спецификацию `task-mvp-scope`. [#179](https://github.com/mesilov/bitrix24-cli/issues/179)
