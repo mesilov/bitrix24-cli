@@ -102,6 +102,51 @@ final class ConnectionAndSdkTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
+    public static function unconfirmedResponses(): iterable
+    {
+        yield 'gateway timeout without an error code' => [new MockResponse('{"status":"timeout"}', ['http_code' => 504])];
+        yield 'bad gateway with an empty object' => [new MockResponse('{}', ['http_code' => 502])];
+        yield 'success with a truncated body' => [new MockResponse('{"result":{"item":', ['http_code' => 200])];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unconfirmedResponses')]
+    public function testUnconfirmedWriteResponseIsUnknownButReadKeepsDefiniteFailure(MockResponse $response): void
+    {
+        foreach (['read' => false, 'write' => true, 'delete' => true] as $effect => $unknown) {
+            $client = new MockHttpClient(clone $response);
+            $state = new RuntimeState();
+            $api = new SdkApiTransport(new B24ClientProvider($this->resolver(), $state, $client), $state);
+            try {
+                $api->call('tasks.task.add', 3, ['fields' => ['title' => 'Fixture']], $effect);
+                self::fail('Expected an unconfirmed response failure.');
+            } catch (Failure $failure) {
+                self::assertSame('api-error', $failure->errorCode);
+                self::assertSame($unknown, $failure->outcomeUnknown, $effect);
+                self::assertSame(1, $client->getRequestsCount());
+                if ($unknown) {
+                    self::assertStringContainsString('did not confirm', $failure->getMessage());
+                }
+            }
+        }
+    }
+
+    public function testStructuredApiRejectionOfWriteStaysDefinite(): void
+    {
+        $mockHttpClient = new MockHttpClient(new MockResponse('{"error":"ERROR_CORE","error_description":"wrong field"}', ['http_code' => 400]));
+        $runtimeState = new RuntimeState();
+        $sdkApiTransport = new SdkApiTransport(new B24ClientProvider($this->resolver(), $runtimeState, $mockHttpClient), $runtimeState);
+        try {
+            $sdkApiTransport->call('tasks.task.add', 3, ['fields' => ['title' => 'Fixture']], 'write');
+            self::fail('Expected the structured rejection.');
+        } catch (Failure $failure) {
+            self::assertSame('api-error', $failure->errorCode);
+            self::assertFalse($failure->outcomeUnknown);
+        }
+    }
+
     public function testStructuredValidationIsRedactedAndMappedToResponsibleFlag(): void
     {
         $mockHttpClient = new MockHttpClient(new MockResponse(json_encode(['error' => ['code' => 'VALIDATION_ERROR', 'message' => 'bad', 'validation' => [['field' => 'task.responsible.id', 'message' => 'secret-fixture is rejected']]]], JSON_THROW_ON_ERROR), ['http_code' => 400]));

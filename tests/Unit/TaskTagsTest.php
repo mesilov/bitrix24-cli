@@ -184,12 +184,13 @@ final class TaskTagsTest extends TestCase
             $failure = new Failure('api-error', 'Rejected.', 1, [], $unknown);
             foreach ([[self::CREATE, null, $failure], [['task:update', '123', '--tag', '#x'], $failure, null]] as [$argv, $tagFailure, $firstFailure]) {
                 $api = $this->api($tagFailure, $firstFailure);
-                $run = ConsoleHarness::run((new ApplicationFactory())->create(dirname(__DIR__, 2), $api), ['--json', ...$argv, ...($firstFailure instanceof \Bitrix24\CLI\Application\Failure ? ['--tag', '#x'] : [])]);
+                $run = ConsoleHarness::run((new ApplicationFactory())->create(dirname(__DIR__, 2), $api, pause: new \Bitrix24\CLI\Tests\Support\RecordingPause()), ['--json', ...$argv, ...($firstFailure instanceof \Bitrix24\CLI\Application\Failure ? ['--tag', '#x'] : [])]);
                 self::assertSame(1, $run->status, $run->stdout);
                 self::assertSame('api-error', $run->json()['error']['code']);
                 self::assertNull($run->json()['data']);
                 self::assertSame($unknown, $run->json()['meta']['outcomeUnknown']);
-                self::assertCount(1, $api->calls);
+                // An unknown creation outcome is reconciled with reads only; the write itself is never repeated.
+                self::assertCount(1, array_filter($api->calls, static fn (array $call): bool => $call['effect'] !== 'read'));
             }
         }
     }

@@ -122,7 +122,7 @@ final class CommandCatalog
         'users:colleagues' => [['user.current', 1], ['user.get', 1]],
         'users:manager' => [['user.current', 1], ['department.get', 1], ['user.get', 1]],
         'users:presence' => [['tasks.task.get', 3], ['im.dialog.get', 1], ['im.dialog.users.list', 1], ['im.user.list.get', 1]],
-        'task:add' => [['tasks.task.add', 1], ['tasks.task.getFields', 1], ['tasks.task.add', 3], ['tasks.task.get', 1], ['tasks.task.update', 1]],
+        'task:add' => [['tasks.task.add', 1], ['tasks.task.getFields', 1], ['tasks.task.add', 3], ['tasks.task.get', 1], ['tasks.task.update', 1], ['tasks.task.list', 3]],
         'task:result:add' => [['tasks.task.result.add', 3]],
         'task:result:list' => [['tasks.task.result.list', 3]],
         'task:result:update' => [['tasks.task.result.list', 3], ['tasks.task.result.update', 3]],

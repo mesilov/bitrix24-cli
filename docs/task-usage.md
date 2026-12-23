@@ -414,6 +414,25 @@ b24cli task:find --title "договор" --where-file filters.json --role respo
 Default порядок — `id DESC`, лимит вывода — 50, scan budget — 10000;
 `--all` не отменяет scan budget и не обещает меньшую стоимость обхода.
 
+## Потерянный ответ при создании задачи
+
+Если ответ на `tasks.task.add` не дошёл (таймаут, обрыв, ответ 5xx без кода
+ошибки), `task:add` не создаёт задачу повторно. CLI до двух раз читает 50
+новейших задач через REST 3.0 `tasks.task.list` с паузами 2 и 3 секунды и ищет
+задачу с тем же названием, постановщиком, ответственным и группой, созданную не
+раньше чем за 120 секунд до запуска.
+
+| Результат | Вывод |
+| --- | --- |
+| найдена одна задача | код 0, `data.operation.taskId`, `meta.reconciliation.status = found`, в `meta.ledger` шаг `tasks.task.add` со статусом `reconciled`; теги и наблюдатель применяются к ней |
+| не найдена | исходная ошибка с `meta.outcomeUnknown = true` и `error.details.reconciliation.status = not-found`; проверьте `task:find --title` перед повтором |
+| найдено несколько | `status = ambiguous`, ID в `taskIds`; CLI ничего не удаляет, лишнюю задачу удалите явно через `task:delete` |
+| окно не покрыто, ошибка чтения, Ctrl-C | `status = incomplete`, `failed` или `interrupted`; проверьте `task:find --title` перед повтором |
+
+`reconciliation` содержит `status`, `lookups`, `createdFrom` и `taskIds`.
+Подтверждённый отказ портала (ошибка валидации, отказ в доступе, ошибка API
+с кодом) и `--dry-run` сверку не запускают.
+
 ## Теги задач
 
 Повторяемая опция `--tag` задаёт полный набор названий. Имена сохраняют кириллицу,
