@@ -8,6 +8,7 @@ use Bitrix24\CLI\Application\Failure;
 use Bitrix24\CLI\Application\RuntimeState;
 use Bitrix24\CLI\Infrastructure\Connection\B24ClientProvider;
 use Bitrix24\SDK\Core\Contracts\ApiVersion;
+use Bitrix24\SDK\Core\Exceptions\BaseException;
 use Bitrix24\SDK\Core\Exceptions\MethodNotFoundException;
 use Bitrix24\SDK\Core\Exceptions\ValidationException;
 
@@ -70,9 +71,28 @@ final readonly class SdkApiTransport implements ApiTransport
                 }
             }
 
+            if ($effect !== 'read' && !$this->definiteRejection($exception)) {
+                throw new Failure('api-error', 'Bitrix24 did not confirm the write; inspect the resource before retrying.', 1, $codeDetails, true);
+            }
+
             // REST errors arrive as "<error_code> - <description>"; keep only the native code for callers.
             throw new Failure('api-error', 'Bitrix24 rejected the request; verify the target, fields and permissions.', 1, $codeDetails);
         }
+    }
+
+    /**
+     * Only a structured Bitrix24 API error proves that the portal refused a write. SDK 3.7 also raises BaseException for
+     * an unparsable response ("api request error:") and for unexpected failures ("unknown error -"), and returns no response
+     * at all for a 5xx body without an error code; none of these say whether the write was applied.
+     */
+    private function definiteRejection(\Throwable $exception): bool
+    {
+        if (!$exception instanceof BaseException) {
+            return false;
+        }
+
+        $message = strtolower($exception->getMessage());
+        return !str_starts_with($message, 'unknown error -') && !str_starts_with($message, 'api request error:');
     }
 
     /**

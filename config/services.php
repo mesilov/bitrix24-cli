@@ -30,6 +30,7 @@ return static function (ContainerBuilder $container, string $root, bool $package
         Bitrix24\CLI\Console\DoctorCommandRunner::class,
         Bitrix24\CLI\Infrastructure\Doctor\ProblemTrajectoryStore::class,
         Bitrix24\CLI\Infrastructure\Doctor\SystemClock::class,
+        Bitrix24\CLI\Infrastructure\System\SystemPause::class,
         Bitrix24\CLI\Infrastructure\Doctor\UnavailableFeedbackGateway::class,
         Bitrix24\CLI\Infrastructure\Doctor\MockFeedbackGateway::class,
         Bitrix24\CLI\Console\InputSourceReader::class,
@@ -60,6 +61,7 @@ return static function (ContainerBuilder $container, string $root, bool $package
         Bitrix24\CLI\Application\Task\TaskParticipantEnricher::class,
         Bitrix24\CLI\Application\Task\TaskMetadataService::class,
         Bitrix24\CLI\Application\Task\TaskTagMutation::class,
+        Bitrix24\CLI\Application\Task\TaskCreationReconciler::class,
         Bitrix24\CLI\Application\Chat\CallEnricher::class,
         Bitrix24\CLI\Application\Chat\ChatCallsService::class,
         Bitrix24\CLI\Application\Task\TaskChatService::class,
@@ -87,6 +89,7 @@ return static function (ContainerBuilder $container, string $root, bool $package
     }
 
     $container->setAlias(Bitrix24\CLI\Application\Clock::class, Bitrix24\CLI\Infrastructure\Doctor\SystemClock::class);
+    $container->setAlias(Bitrix24\CLI\Application\Pause::class, Bitrix24\CLI\Infrastructure\System\SystemPause::class);
     $container->setAlias(Bitrix24\CLI\Application\Doctor\FeedbackGateway::class, Bitrix24\CLI\Infrastructure\Doctor\UnavailableFeedbackGateway::class);
 
     $container->register('b24cli.sdk_logger', Psr\Log\LoggerInterface::class)->setFactory([new Symfony\Component\DependencyInjection\Reference(Bitrix24\CLI\Infrastructure\Logging\LoggingRuntime::class), 'sdkLogger']);

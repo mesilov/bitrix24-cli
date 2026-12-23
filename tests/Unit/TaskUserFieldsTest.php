@@ -39,7 +39,7 @@ final class TaskUserFieldsTest extends TestCase
 
     private function invoke(FakeApiTransport $api, array $argv, string $stdin = ''): \Bitrix24\CLI\Tests\Support\ConsoleRun
     {
-        return ConsoleHarness::run((new ApplicationFactory())->create(dirname(__DIR__, 2), $api), ['--json', ...$argv], $stdin);
+        return ConsoleHarness::run((new ApplicationFactory())->create(dirname(__DIR__, 2), $api, pause: new \Bitrix24\CLI\Tests\Support\RecordingPause()), ['--json', ...$argv], $stdin);
     }
 
     public function testSingleNativeLegacyCreateAndSparseCustomUpdate(): void
@@ -182,11 +182,12 @@ final class TaskUserFieldsTest extends TestCase
 
     public function testMalformedCreateAckAndCancellationRetainUnknownAndConfirmedOutcomes(): void
     {
-        $api = $this->api(static fn (): ApiResponse => new ApiResponse(['result' => true]));
+        $api = $this->api(static fn (string $method): ApiResponse => $method === 'tasks.task.list' ? new ApiResponse(['items' => []]) : new ApiResponse(['result' => true]));
         $run = $this->invoke($api, [...self::CREATE, '--user-fields', '{"UF_QUERY":"5"}', '--tag', '#x']);
         self::assertSame(1, $run->status);
         self::assertTrue($run->json()['meta']['outcomeUnknown']);
-        self::assertCount(2, $api->calls);
+        self::assertSame('not-found', $run->json()['error']['details']['reconciliation']['status']);
+        self::assertSame(['tasks.task.getFields', 'tasks.task.add', 'tasks.task.list', 'tasks.task.list'], array_column($api->calls, 'method'));
 
         $runtimeState = new \Bitrix24\CLI\Application\RuntimeState();
         $api = new FakeApiTransport(static function ($method, $version) use ($runtimeState): ApiResponse {

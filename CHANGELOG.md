@@ -50,6 +50,7 @@
 
 ### Исправлено
 
+- **`task:add` не создаёт дубль после потерянного ответа:** если ответ на `tasks.task.add` не дошёл, CLI до двух раз читает новейшие задачи через REST 3.0 `tasks.task.list` (паузы 2 и 3 секунды) и ищет задачу с тем же названием, постановщиком, ответственным и группой, созданную с начала запуска. Найденная задача возвращается с кодом 0 и `meta.reconciliation.status=found`, к ней применяются теги и наблюдатель. Иначе ошибка сохраняет `outcomeUnknown=true` и `error.details.reconciliation` со статусом `not-found`, `ambiguous` (с ID дублей), `incomplete`, `failed` или `interrupted`. Запись не повторяется, задачи не удаляются. Ответ 5xx без кода ошибки, неразбираемый ответ и внутренние ошибки SDK при записи больше не выдаются за отказ портала и помечаются `outcomeUnknown=true`. Скилл получил правило не повторять `task:add` после неизвестного исхода. [#240](https://github.com/mesilov/bitrix24-cli/issues/240)
 - Устранена 31 запись `composer audit` в пяти зависимостях: `symfony/http-client`, `symfony/http-foundation` и `symfony/mime` 8.1.15, `nesbot/carbon` 3.16.1, `giggsey/libphonenumber-for-php` 9.0.46. Поведение команд не меняется. [#245](https://github.com/mesilov/bitrix24-cli/issues/245)
 - Архивирован OpenSpec change `fix-dependency-advisories-december` (`openspec/changes/archive/2026-12-23-fix-dependency-advisories-december/`); основные спецификации не менялись. HTTP-клиент 8.1.15 на живом портале не проверялся. [#245](https://github.com/mesilov/bitrix24-cli/issues/245)
 

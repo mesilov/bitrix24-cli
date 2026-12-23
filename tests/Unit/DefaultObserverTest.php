@@ -64,7 +64,7 @@ final class DefaultObserverTest extends TestCase
     {
         $fakeApiTransport = new FakeApiTransport($respond ?? $this->response(...));
         $spyConnectionResolver = new SpyConnectionResolver();
-        $app = (new ApplicationFactory())->create(dirname(__DIR__, 2), $fakeApiTransport, $spyConnectionResolver, true);
+        $app = (new ApplicationFactory())->create(dirname(__DIR__, 2), $fakeApiTransport, $spyConnectionResolver, true, pause: new \Bitrix24\CLI\Tests\Support\RecordingPause());
         $run = ConsoleHarness::run($app, ['--json', '--config-dir', $this->directory, '--profile', 'work', 'task:add', ...($argv === [] ? ['--title', 'Fixture'] : $argv)]);
         return [$run->status, $run->json(), $fakeApiTransport->calls, $spyConnectionResolver->reads];
     }
@@ -159,10 +159,11 @@ final class DefaultObserverTest extends TestCase
     public function testUnconfirmedCreationDoesNotStartObserverSteps(): void
     {
         $this->profile(['observerId' => 5, 'autoAddObserver' => true]);
-        [$status, $json, $calls] = $this->invoke(respond: static fn (): ApiResponse => throw new Failure('transport-error', 'Create unknown.', 1, [], true));
+        [$status, $json, $calls] = $this->invoke(respond: static fn (string $method): ApiResponse => $method === 'tasks.task.list' ? new ApiResponse(['items' => []]) : throw new Failure('transport-error', 'Create unknown.', 1, [], true));
         self::assertSame(1, $status);
         self::assertTrue($json['meta']['outcomeUnknown']);
-        self::assertCount(1, $calls);
+        self::assertSame('not-found', $json['error']['details']['reconciliation']['status']);
+        self::assertSame(['tasks.task.add', 'tasks.task.list', 'tasks.task.list'], array_column($calls, 'method'));
     }
 
     public function testInvalidParticipantResponseCannotClearOtherObservers(): void
@@ -248,7 +249,7 @@ final class DefaultObserverTest extends TestCase
             $runtimeState->cancelled = true;
             return new ApiResponse(['item' => ['id' => 123]]);
         });
-        $addTaskHandler = new AddTaskHandler(new Rest3TaskAdapter($fakeApiTransport), new Rest1ParticipantAdapter($fakeApiTransport), $runtimeState, new \Bitrix24\CLI\Application\Task\TaskTagMutation(new \Bitrix24\CLI\Infrastructure\Bitrix24\Rest1TaskTagAdapter($fakeApiTransport)), new \Bitrix24\CLI\Infrastructure\Bitrix24\Rest1TaskUserFieldAdapter($fakeApiTransport));
+        $addTaskHandler = new AddTaskHandler(new Rest3TaskAdapter($fakeApiTransport), new Rest1ParticipantAdapter($fakeApiTransport), $runtimeState, new \Bitrix24\CLI\Application\Task\TaskTagMutation(new \Bitrix24\CLI\Infrastructure\Bitrix24\Rest1TaskTagAdapter($fakeApiTransport)), new \Bitrix24\CLI\Infrastructure\Bitrix24\Rest1TaskUserFieldAdapter($fakeApiTransport), new \Bitrix24\CLI\Application\Task\TaskCreationReconciler(new \Bitrix24\CLI\Infrastructure\Bitrix24\Rest3TaskAdapter($fakeApiTransport), new \Bitrix24\CLI\Tests\Support\RecordingPause(), $runtimeState), new \Bitrix24\CLI\Infrastructure\Doctor\SystemClock());
         $operation = $addTaskHandler->prepare(new AddTaskRequest(['title' => 'Fixture', 'creatorId' => 1, 'responsibleId' => 1], false, 5));
         $result = ($operation->execute)();
         self::assertSame(130, $result->exitStatus);

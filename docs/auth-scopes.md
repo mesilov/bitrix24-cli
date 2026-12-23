@@ -19,7 +19,7 @@ Scope открывает группу методов, но не даёт пра�
 
 <!-- scope-matrix:start -->
 
-Ревизия манифеста: `f5605fc63a3b213871eb9120d7323e7e7c101ecc06ea97bc72222d903724d509`. То же значение `auth:status` показывает в `scopeManifestRevision`. Блок обновляется командой `make scope-matrix`.
+Ревизия манифеста: `594eff1cb074ed7aec7187b93b94638b4bfa111e435fc6b05d7e2e082237af3f`. То же значение `auth:status` показывает в `scopeManifestRevision`. Блок обновляется командой `make scope-matrix`.
 
 ### `auth:*`
 
@@ -56,7 +56,7 @@ Scope открывает группу методов, но не даёт пра�
 | Команда | Обязательные scope | Только при опциях | Необязательные | REST-маршруты |
 | --- | --- | --- | --- | --- |
 | `task:access:show` | `task` / `tasks` | — | — | `tasks.task.access.get` (3.0) |
-| `task:add` | `task` / `tasks` | — | — | `tasks.task.add` (1.0), `tasks.task.getFields` (1.0), `tasks.task.add` (3.0), `tasks.task.get` (1.0), `tasks.task.update` (1.0) |
+| `task:add` | `task` / `tasks` | — | — | `tasks.task.add` (1.0), `tasks.task.getFields` (1.0), `tasks.task.add` (3.0), `tasks.task.get` (1.0), `tasks.task.update` (1.0), `tasks.task.list` (3.0) |
 | `task:approve` | `task` / `tasks` | — | — | `tasks.task.get` (3.0), `tasks.task.access.get` (3.0), `tasks.task.approve` (1.0) |
 | `task:assign` | `task` / `tasks` | — | — | `tasks.task.update` (3.0) |
 | `task:chat:delete` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.dialog.get` (1.0), `im.message.delete` (1.0), `im.dialog.messages.get` (1.0) |
