@@ -26,7 +26,7 @@
 - **AND** результат не называется числом человеческих сообщений или упоминаний
 
 ### Requirement: Verified task chat joining with muted counters
-CLI SHALL соединять `TASKS_TASK` и `CHAT_MUTED` с доступными задачами по подтверждённому task API `chatId`. `CHAT_MUTED` SHALL учитываться независимо от звука, но чужие типы чатов SHALL не превращаться в задачи. Счётчики одного чата SHALL не складываться при дублировании между разделами.
+CLI SHALL соединять `TASKS_TASK`, `CHAT_MUTED` и `CHANNEL_COMMENT` с доступными задачами по подтверждённому task API `chatId`. `CHAT_MUTED` SHALL учитываться независимо от звука. Из `CHANNEL_COMMENT` («ID родительского чата → ID чата → счётчик») SHALL браться счётчик вложенного чата. Чужие типы чатов SHALL не превращаться в задачи. Счётчики одного чата SHALL не складываться при дублировании между разделами.
 
 #### Scenario: Muted task is included
 - **WHEN** `CHAT_MUTED["10872"]=3`, task API подтверждает `chatId=10872` у задачи 6388 и остальные критерии выполнены
@@ -46,8 +46,12 @@ CLI SHALL соединять `TASKS_TASK` и `CHAT_MUTED` с доступным�
 - **THEN** CLI сохраняет известные совпадения, возвращает partial/exit3 и не подставляет счётчик 0
 - **AND** явно подтверждённое отсутствие чата исключает задачу из `--unread` без выдуманного chatId
 
+#### Scenario: Collab task is included
+- **WHEN** `CHANNEL_COMMENT["10130"]["11046"]=1`, в `TASKS_TASK` чата 11046 нет, task API подтверждает `chatId=11046` у задачи коллабы и остальные критерии выполнены
+- **THEN** задача включается с `chatState.counter=1` без дополнительных запросов к порталу
+
 ### Requirement: Manual unread marker is independent
-В результатах `task:list --unread` CLI SHALL возвращать `chatState.manuallyMarkedUnread` как отдельный служебный boolean из подтверждённого членства chatId в `TASKS_TASK_UNREAD`. Метка SHALL не увеличивать `counter` и не включать задачу без непрочитанных сообщений. Неподтверждённая метка SHALL возвращаться как null с partial/exit3.
+В результатах `task:list --unread` CLI SHALL возвращать `chatState.manuallyMarkedUnread` как отдельный служебный boolean из подтверждённого членства chatId в `TASKS_TASK_UNREAD`. Метка SHALL не увеличивать `counter` и не включать задачу без непрочитанных сообщений. Если раздел меток отсутствует или не распознан, метка SHALL возвращаться как null с partial/exit3.
 
 #### Scenario: Marker without unread messages
 - **WHEN** чат помечен вручную, но его подтверждённый счётчик равен 0
@@ -61,6 +65,14 @@ CLI SHALL соединять `TASKS_TASK` и `CHAT_MUTED` с доступным�
 - **WHEN** числовые разделы валидны, задача имеет счётчик 2, но раздел ручных меток отсутствует или не распознан
 - **THEN** задача сохраняется с `counter=2`, `manuallyMarkedUnread=null`, `meta.complete=false`, reason `manual-unread-state-unavailable` и exit3
 
+### Requirement: Unlisted manual marker is not a confirmed false
+Портал не перечисляет в `TASKS_TASK_UNREAD` метки вложенных чатов. Отсутствие метки SHALL означать false только для чата со счётчиком в `TASKS_TASK`; для остальных чатов метка SHALL возвращаться как null, а `meta.unreadState.manualMarksComplete` SHALL быть false. Полнота счётчиков и код выхода SHALL от этого не меняться.
+
+#### Scenario: Marker of a nested chat cannot be confirmed
+- **WHEN** задача коллабы имеет счётчик 1 в `CHANNEL_COMMENT`, а `TASKS_TASK_UNREAD` распознан и не содержит её chatId
+- **THEN** JSON содержит `chatState.counter=1`, `chatState.manuallyMarkedUnread=null` и `meta.unreadState.manualMarksComplete=false`
+- **AND** при полных счётчиках и обходе `meta.complete=true` и exit0
+
 ### Requirement: Unsupported counter schemas remain unknown
 CLI SHALL проверять поддержку числовых разделов снимка, идентификаторы и целые неотрицательные счётчики до вывода отрицательного результата. Отсутствующий раздел, неподдерживаемая форма или неверный тип SHALL не трактоваться как пустая валидная карта. Имена wire-полей SHALL сохраняться без синонимов и автоматического перехода на другую версию API.
 
@@ -69,13 +81,17 @@ CLI SHALL проверять поддержку числовых раздело�
 - **THEN** CLI возвращает пустой результат с exit0 и complete=true только при подтверждённых необходимых состояниях
 
 #### Scenario: Task counter section is missing
-- **WHEN** ответ содержит CHAT, но не содержит поддерживаемого TASKS_TASK либо CHAT_MUTED
+- **WHEN** ответ содержит CHAT, но не содержит поддерживаемого TASKS_TASK, CHAT_MUTED либо CHANNEL_COMMENT
 - **THEN** CLI возвращает partial-result/exit3, complete=false и reason `unread-counter-schema-unsupported`
 - **AND** ответ не объявляется доказательством отсутствия непрочитанных задач; fallback на COUNTERS, im.recent.list или историю сообщений не выполняется
 
 #### Scenario: Invalid count and identity values
 - **WHEN** счётчик имеет boolean, строку, отрицательное значение либо chatId не является положительным целым идентификатором
 - **THEN** соответствующее состояние не принимается как 0 или false; результат сообщает неизвестную схему или конфликт и partial/exit3
+
+#### Scenario: Nested section has an unsupported form
+- **WHEN** `CHANNEL_COMMENT` содержит число вместо карты чатов, непустой список либо неверный ID родительского чата
+- **THEN** подтверждённые счётчики остальных чатов сохраняются, результат получает partial/exit3 и reason `unread-counter-schema-unsupported`
 
 ### Requirement: Unread list completeness and snapshot provenance
 Режим SHALL сохранять scope, сортировку, `--max-scan`, `--limit`, `--all`, scanned/matched/returned и limitApplied обычного списка. Полнота SHALL относиться к валидному снимку счётчиков и проверенной выборке задач, а не к атомарному состоянию всего портала. Метаданные SHALL содержать источник, время получения снимка и независимую полноту счётчиков и меток.
