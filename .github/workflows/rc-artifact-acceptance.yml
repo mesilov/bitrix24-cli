@@ -19,7 +19,7 @@ on:
         description: Expected public command count
         required: true
         type: number
-        default: 56
+        default: 82
 
 permissions:
   contents: read

@@ -1,0 +1,6 @@
+{
+  "file": "src/SPC/doctor/item/LinuxMuslCheck.php",
+  "before": "            'url' => \"https://musl.libc.org/releases/{$musl_version_name}.tar.gz\",\n        ];\n        logger()->info('Downloading ' . $musl_source['url']);\n        Downloader::downloadSource($musl_version_name, $musl_source);\n",
+  "after": "            'url' => 'https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz',\n            'filename' => \"{$musl_version_name}.tar.gz\",\n        ];\n        logger()->info('Downloading ' . $musl_source['url']);\n        Downloader::downloadSource($musl_version_name, $musl_source);\n        if (hash_file('sha256', DOWNLOAD_PATH . \"/{$musl_version_name}.tar.gz\") !== 'a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4') {\n            throw new \\RuntimeException('musl source archive checksum mismatch');\n        }\n",
+  "reason": "musl.libc.org is a single point of failure for Linux packaging. Fetch the byte-identical upstream 1.2.5 archive from the Debian mirror and verify its SHA-256."
+}
