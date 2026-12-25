@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Verified task chat joining with muted counters
-CLI SHALL соединять `TASKS_TASK`, `CHAT_MUTED` и вложенный раздел `CHANNEL_COMMENT` с доступными задачами по подтверждённому task API `chatId`. `CHAT_MUTED` SHALL учитываться независимо от звука. `CHANNEL_COMMENT` имеет форму «ID родительского чата → ID чата → счётчик»; CLI SHALL брать из него счётчик вложенного чата, а ID родительского чата SHALL не считать счётчиком. При этом чужие типы чатов SHALL не превращаться в задачи. Счётчики одного чата SHALL не складываться при дублировании между разделами.
+CLI SHALL соединять `TASKS_TASK`, `CHAT_MUTED` и `CHANNEL_COMMENT` с доступными задачами по подтверждённому task API `chatId`. `CHAT_MUTED` SHALL учитываться независимо от звука. Из `CHANNEL_COMMENT` («ID родительского чата → ID чата → счётчик») SHALL браться счётчик вложенного чата. Чужие типы чатов SHALL не превращаться в задачи. Счётчики одного чата SHALL не складываться при дублировании между разделами.
 
 #### Scenario: Muted task is included
 - **WHEN** `CHAT_MUTED["10872"]=3`, task API подтверждает `chatId=10872` у задачи 6388 и остальные критерии выполнены
@@ -26,7 +26,7 @@ CLI SHALL соединять `TASKS_TASK`, `CHAT_MUTED` и вложенный р
 - **THEN** задача включается с `chatState.counter=1` без дополнительных запросов к порталу
 
 ### Requirement: Manual unread marker is independent
-В результатах `task:list --unread` CLI SHALL возвращать `chatState.manuallyMarkedUnread` как отдельный служебный boolean из подтверждённого членства chatId в `TASKS_TASK_UNREAD`. Метка SHALL не увеличивать `counter` и не включать задачу без непрочитанных сообщений. Если раздел меток отсутствует или не распознан, метка SHALL возвращаться как null с partial/exit3. Портал не перечисляет в `TASKS_TASK_UNREAD` метки вложенных чатов, поэтому отсутствие метки SHALL означать false только для чата со счётчиком в `TASKS_TASK`; для остальных чатов метка SHALL возвращаться как null, `meta.unreadState.manualMarksComplete` SHALL быть false, а полнота счётчиков и код выхода SHALL не меняться.
+В результатах `task:list --unread` CLI SHALL возвращать `chatState.manuallyMarkedUnread` как отдельный служебный boolean из подтверждённого членства chatId в `TASKS_TASK_UNREAD`. Метка SHALL не увеличивать `counter` и не включать задачу без непрочитанных сообщений. Если раздел меток отсутствует или не распознан, метка SHALL возвращаться как null с partial/exit3.
 
 #### Scenario: Marker without unread messages
 - **WHEN** чат помечен вручную, но его подтверждённый счётчик равен 0
@@ -40,10 +40,6 @@ CLI SHALL соединять `TASKS_TASK`, `CHAT_MUTED` и вложенный р
 - **WHEN** числовые разделы валидны, задача имеет счётчик 2, но раздел ручных меток отсутствует или не распознан
 - **THEN** задача сохраняется с `counter=2`, `manuallyMarkedUnread=null`, `meta.complete=false`, reason `manual-unread-state-unavailable` и exit3
 
-#### Scenario: Marker of a nested chat cannot be confirmed
-- **WHEN** задача коллабы имеет счётчик 1 в `CHANNEL_COMMENT`, а `TASKS_TASK_UNREAD` распознан и не содержит её chatId
-- **THEN** JSON содержит `chatState.counter=1`, `chatState.manuallyMarkedUnread=null` и `meta.unreadState.manualMarksComplete=false`
-- **AND** при полных счётчиках и обходе `meta.complete=true` и exit0
 
 ### Requirement: Unsupported counter schemas remain unknown
 CLI SHALL проверять поддержку числовых разделов снимка, идентификаторы и целые неотрицательные счётчики до вывода отрицательного результата. Отсутствующий раздел, неподдерживаемая форма или неверный тип SHALL не трактоваться как пустая валидная карта. Имена wire-полей SHALL сохраняться без синонимов и автоматического перехода на другую версию API.
@@ -64,3 +60,13 @@ CLI SHALL проверять поддержку числовых раздело�
 #### Scenario: Nested section has an unsupported form
 - **WHEN** `CHANNEL_COMMENT` содержит число вместо карты чатов, непустой список либо неверный ID родительского чата
 - **THEN** подтверждённые счётчики остальных чатов сохраняются, результат получает partial/exit3 и reason `unread-counter-schema-unsupported`
+
+## ADDED Requirements
+
+### Requirement: Unlisted manual marker is not a confirmed false
+Портал не перечисляет в `TASKS_TASK_UNREAD` метки вложенных чатов. Отсутствие метки SHALL означать false только для чата со счётчиком в `TASKS_TASK`; для остальных чатов метка SHALL возвращаться как null, а `meta.unreadState.manualMarksComplete` SHALL быть false. Полнота счётчиков и код выхода SHALL от этого не меняться.
+
+#### Scenario: Marker of a nested chat cannot be confirmed
+- **WHEN** задача коллабы имеет счётчик 1 в `CHANNEL_COMMENT`, а `TASKS_TASK_UNREAD` распознан и не содержит её chatId
+- **THEN** JSON содержит `chatState.counter=1`, `chatState.manuallyMarkedUnread=null` и `meta.unreadState.manualMarksComplete=false`
+- **AND** при полных счётчиках и обходе `meta.complete=true` и exit0
