@@ -283,6 +283,7 @@ ID, имена профилей и тексты в примерах замени
 | `task:find` | Найти задачи по буквальной подстроке title | `b24cli task:find --title "договор" --group-id 7 --responsible 42` |
 | `task:list` | Показать доступные задачи | `b24cli task:list --group-id 7 --responsible 42` |
 | `task:my` | Показать задачи выбранного исполнителя | `b24cli task:my --user 42 --open --json` |
+| `task:report` | Показать недельный отчёт по проекту | `b24cli task:report --group-id 234 --responsible 14 --week last-week --timezone Asia/Bishkek --json` |
 | `task:show` | Показать карточку задачи | `b24cli task:show 123` |
 
 `task:list` и `task:find` выбирают задачи по календарным окнам дедлайна, создания,
@@ -333,6 +334,7 @@ ID, имена профилей и тексты в примерах замени
 | `task:chat:list` | Показать сообщения чата задачи | `b24cli task:chat:list 123 --limit 20` |
 | `task:chat:send` | Отправить сообщение в чат задачи | `b24cli task:chat:send 123 --text "Договор готов" --dry-run` |
 | `task:chat:update` | Изменить сообщение чата задачи | `b24cli task:chat:update 123 --message 900 --text "Договор согласован" --dry-run` |
+| `task:legacy:comment:list` | [legacy] Прежняя лента комментариев задачи (до перехода на чат) | `b24cli task:legacy:comment:list 123 --all --json` |
 
 ### Чек-листы
 

@@ -25,7 +25,9 @@ PHP micro: https://github.com/static-php/phpmicro (see runtime license dump).
 
 The pinned static-php-cli WindowsBuilder receives the reviewed fake-CLI quoting
 patch in `build/patches/windows-micro-fake-cli.json`; its SHA-256 is recorded in
-build-info.json. The upstream tool remains under its original license.
+build-info.json. `build/patches/linux-musl-source-mirror.json` changes only the
+musl 1.2.5 download location and adds a SHA-256 check; the archive is unmodified.
+The upstream tool remains under its original license.
 
 ## Executable compression
 

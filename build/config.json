@@ -5,7 +5,8 @@
   "toolchain_patches": [
     "build/patches/windows-micro-fake-cli.json",
     "build/patches/windows-micro-utf8.json",
-    "build/patches/macos-micro-payload-bounds.json"
+    "build/patches/macos-micro-payload-bounds.json",
+    "build/patches/linux-musl-source-mirror.json"
   ],
   "extensions": [
     "bcmath",

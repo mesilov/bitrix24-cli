@@ -105,7 +105,8 @@ def main():
         repository = checker.parents[2]
         command_map = (repository / 'docs/cli-command-map.md').read_text(encoding='utf-8')
         readme = (repository / 'README.md').read_text(encoding='utf-8')
-        pattern = r'^\| (?:\[)?`([^`]+)`'
+        # Command rows end with a `b24cli ...` example; other tables (webhook scopes) do not.
+        pattern = r'^\| (?:\[)?`([^`]+)`[^\n]*\| `b24cli '
         for name, document in [('README', readme), ('command map', command_map)]:
             names = re.findall(pattern, document, re.MULTILINE)
             check(sorted(names) == sorted(commands), name + ' command catalog differs')

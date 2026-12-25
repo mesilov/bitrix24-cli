@@ -7,6 +7,7 @@ PHP micro скачивается как архив точного commit; altern
 а source lock проверяется до компиляции. Compatibility patches лежат в
 `build/patches/`; их SHA входят в build-info.json и cache key. Windows fake-CLI
 patch исправляет лишнюю кавычку в nmake wrapper закреплённого SPC.
+Linux musl patch загружает исходник musl 1.2.5 с зеркала Debian и сверяет SHA-256.
 Windows argv patch использует преобразование wide command line из PHP CLI,
 чтобы кириллица не заменялась знаками вопроса. Original и patched SHA-1 micro
 архива записываются в runtime-sources.json; patch SHA-256 — в build-info.json.
