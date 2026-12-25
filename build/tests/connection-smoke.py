@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -28,6 +29,9 @@ def check_scope_calls(result, cold):
 
 
 def main():
+    # Child output is UTF-8; the Windows locale code page cannot decode Russian messages.
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8', errors='backslashreplace')
     parser = argparse.ArgumentParser()
     parser.add_argument('dist', type=Path)
     parser.add_argument('--phar', action='store_true')
@@ -71,7 +75,7 @@ def main():
             started = time.monotonic()
             result = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
                                   env={**env, 'B24CLI_TEST_PATH': str(binaries), **(extra or {})},
-                                  stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=30)
+                                  stdin=subprocess.DEVNULL, text=True, encoding='utf-8', errors='backslashreplace', capture_output=True, timeout=30)
             assert secret not in result.stdout + result.stderr, 'Credential leaked in ACL fixture output'
             assert result.returncode == 0, f'Windows ACL fixture: exit {result.returncode}\n{result.stdout}\n{result.stderr}'
             print(json.dumps({'stage': 'Windows inbox ACL fixture', 'seconds': round(time.monotonic() - started, 2)}), flush=True)
@@ -83,14 +87,14 @@ def main():
             started = time.monotonic()
             try:
                 result = subprocess.run(prefix + [str(binaries / (name + suffix)), *argv], cwd=root,
-                                        env={**env, **(extra or {})}, text=True, encoding='utf-8',
+                                        env={**env, **(extra or {})}, text=True, encoding='utf-8', errors='backslashreplace',
                                         capture_output=True, input=stdin, timeout=native_timeout)
             except subprocess.TimeoutExpired:
                 if os.name == 'nt':
                     # Log process metadata and names only; never credential contents or environment.
                     diagnostic = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command',
                         "Get-Process b24cli,runtime-probe,powershell -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,CPU,StartTime | ConvertTo-Json -Compress"],
-                        capture_output=True, text=True, timeout=30)
+                        capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=30)
                     print(diagnostic.stdout, flush=True)
                     print(json.dumps({'managed_paths_at_timeout': [str(p.relative_to(home)) for p in home.rglob('*')]}), flush=True)
                 raise
@@ -128,12 +132,12 @@ def main():
                     # .NET Framework initializes Process.StandardInput with Console.InputEncoding
                     # and AutoFlush before PowerShell's OutputEncoding writer is used.
                     fingerprint_script = "[Console]::Error.WriteLine('console-input-preamble=' + [BitConverter]::ToString([Console]::InputEncoding.GetPreamble())); Get-Content -Raw $env:B24CLI_SECRET_FILE | & $env:B24CLI_STDIN_PROBE stdin-fingerprint -n; $OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-Content -Raw -Encoding UTF8 $env:B24CLI_SECRET_FILE | & $env:B24CLI_STDIN_PROBE stdin-fingerprint -n; [Console]::InputEncoding = $OutputEncoding; [Console]::Error.WriteLine('explicit-console-input-preamble=' + [BitConverter]::ToString([Console]::InputEncoding.GetPreamble())); Get-Content -Raw -Encoding UTF8 $env:B24CLI_SECRET_FILE | & $env:B24CLI_STDIN_PROBE stdin-fingerprint -n"
-                    fingerprints = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', fingerprint_script], env=shell_env, cwd=root, capture_output=True, text=True, timeout=60, check=True)
+                    fingerprints = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', fingerprint_script], env=shell_env, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=60, check=True)
                     results = [json.loads(line) for line in fingerprints.stdout.splitlines()]
                     print(json.dumps({'PowerShell_stdin_fingerprints': results, 'encoding': fingerprints.stderr}), flush=True)
                     assert results[-1]['trimmed_sha256'] == hashlib.sha256(webhook.encode()).hexdigest(), 'PowerShell changed UTF-8 fixture stdin'
                     script = "$OutputEncoding = [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false); Get-Content -Raw -Encoding UTF8 $env:B24CLI_SECRET_FILE | & $env:B24CLI_BINARY auth:login work --webhook-stdin --skip-check -n --config-dir $env:B24CLI_SHELL_CONFIG --json; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}; & $env:B24CLI_BINARY auth:switch work --config-dir $env:B24CLI_SHELL_CONFIG --json"
-                    shell_result = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', script], env=shell_env, cwd=root, capture_output=True, text=True, timeout=native_timeout)
+                    shell_result = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', script], env=shell_env, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=native_timeout)
                     original = args.dist.resolve() / 'uncompressed/b24cli.exe'
                     if shell_result.returncode != 0 and original.is_file():
                         # Compare the identical shell pipeline with the equivalent original.
@@ -144,7 +148,7 @@ def main():
                         shutil.copy2(original, raw_binary)
                         control_env = {**shell_env, 'B24CLI_BINARY': str(raw_binary),
                                        'B24CLI_SHELL_CONFIG': str(root / 'original shell profiles')}
-                        control = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', script], env=control_env, cwd=root, capture_output=True, text=True, timeout=native_timeout)
+                        control = subprocess.run([str(powershell), '-NoProfile', '-NonInteractive', '-Command', script], env=control_env, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=native_timeout)
                         print(json.dumps({'original_shell_control': {'returncode': control.returncode,
                             'stdout': control.stdout.replace(secret, '[REDACTED]'),
                             'stderr': control.stderr.replace(secret, '[REDACTED]')}}), flush=True)
@@ -154,17 +158,17 @@ def main():
                     # documented /s /c outer quote pair as a command line directly;
                     # list2cmdline would inject backslash escapes into this syntax.
                     command_line = '"' + str(cmd) + '" /d /s /c ""%B24CLI_BINARY%" auth:login pet --webhook-stdin --skip-check -n --config-dir "%B24CLI_SHELL_CONFIG%" --json < "%B24CLI_SECRET_FILE%""'
-                    shell_result = subprocess.run(command_line, env=shell_env, cwd=root, capture_output=True, text=True, timeout=native_timeout)
+                    shell_result = subprocess.run(command_line, env=shell_env, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=native_timeout)
                     assert shell_result.returncode == 0 and secret not in shell_result.stdout + shell_result.stderr, json.dumps({'cmd_shell': {'returncode': shell_result.returncode, 'stdout': shell_result.stdout.replace(secret, '[REDACTED]'), 'stderr': shell_result.stderr.replace(secret, '[REDACTED]')}})
                 else:
                     shell = '/bin/zsh' if os.uname().sysname == 'Darwin' else '/bin/bash'
-                    shell_result = subprocess.run([shell, '-c', '"$B24CLI_BINARY" auth:login work --webhook-stdin --skip-check -n --config-dir "$B24CLI_SHELL_CONFIG" --json < "$B24CLI_SECRET_FILE" && "$B24CLI_BINARY" auth:switch work --config-dir "$B24CLI_SHELL_CONFIG" --json'], env=shell_env, cwd=root, capture_output=True, text=True, timeout=native_timeout)
+                    shell_result = subprocess.run([shell, '-c', '"$B24CLI_BINARY" auth:login work --webhook-stdin --skip-check -n --config-dir "$B24CLI_SHELL_CONFIG" --json < "$B24CLI_SECRET_FILE" && "$B24CLI_BINARY" auth:switch work --config-dir "$B24CLI_SHELL_CONFIG" --json'], env=shell_env, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='backslashreplace', timeout=native_timeout)
                     check_shell(shell_result, 'Unix shell setup')
             print('Native connection stage: first profile and SDK sources', flush=True)
             # Offline login: the production binary never reaches a portal in this acceptance.
             login = json.loads(run(['auth:login', 'work', '--webhook-stdin', '--skip-check', '-n', '--json'], stdin=webhook+'\r\n'))
             assert login['data']['becameDefault'] is True and login['data']['verified'] is False and login['meta']['apiCalls'] == []
-            saved = json.loads((config / 'config.json').read_text())
+            saved = json.loads((config / 'config.json').read_text(encoding='utf-8'))
             assert saved['defaultProfile'] == 'work', 'The first profile must become the default'
             profile = saved['profiles']['work']
             assert profile == {'name': 'fixture.invalid', 'connection': profile['connection']} and profile['connection']['hostname'] == 'fixture.invalid'
@@ -175,7 +179,7 @@ def main():
                                ('default.task.creatorId', '1'), ('default.task.responsibleId', '2')]:
                 changed = json.loads(run(['config:set', key, value, '--profile', 'work', '--json']))
                 assert changed['data']['source'] == 'profile' and changed['meta']['apiCalls'] == []
-            profile = json.loads((config / 'config.json').read_text())['profiles']['work']
+            profile = json.loads((config / 'config.json').read_text(encoding='utf-8'))['profiles']['work']
             assert profile['name'] == 'description.invalid' and profile['connection']['hostname'] == 'fixture.invalid'
             assert profile['default']['task'] == {'groupId': 42, 'creatorId': 1, 'responsibleId': 2}
             assert json.loads(run(['config:get', 'default.task.allowsTimeTracking', '--json']))['data'] == {
@@ -214,7 +218,7 @@ def main():
             assert failure['meta']['apiCalls'] == []
             # Replacing the webhook restores the secret and keeps every setting.
             run(['auth:login', 'work', '--replace', '--webhook-stdin', '--skip-check', '-n', '--json'], stdin=webhook)
-            replaced = json.loads((config / 'config.json').read_text())
+            replaced = json.loads((config / 'config.json').read_text(encoding='utf-8'))
             assert replaced['defaultProfile'] == 'work' and replaced['profiles']['work']['default']['task']['groupId'] == 42
             assert replaced['profiles']['work']['name'] == 'description.invalid'
             assert sorted(p.name for p in (config / 'credentials').iterdir()) == [Path(replaced['profiles']['work']['connection']['credentialFile']).name]
@@ -229,10 +233,10 @@ def main():
                                   extra={'B24CLI_FIXTURE_EXPECTED_HOST': 'fixture.invalid'}))
             check_scope_calls(warm, False)
             run(['auth:logout', 'verified', '--json'])
-            assert json.loads((config / 'config.json').read_text())['defaultProfile'] == 'work'
+            assert json.loads((config / 'config.json').read_text(encoding='utf-8'))['defaultProfile'] == 'work'
             removed = json.loads(run(['auth:logout', 'work', '--json']))
             assert removed['data']['wasDefault'] is True and removed['data']['portalWebhookRevoked'] is False
-            assert json.loads((config / 'config.json').read_text())['defaultProfile'] is None
+            assert json.loads((config / 'config.json').read_text(encoding='utf-8'))['defaultProfile'] is None
             assert not list((config / 'credentials').iterdir()), 'Logout left a credential file'
             # Missing user home never redirects managed state into cwd or payload.
             no_home = {'HOME': '', 'APPDATA': '', 'XDG_CONFIG_HOME': ''}
@@ -256,7 +260,7 @@ def main():
                 run(['auth:login', alias, '--webhook-stdin', '--skip-check', '--json'], stdin=webhook)
             with ThreadPoolExecutor(max_workers=4) as workers:
                 list(workers.map(add, ['work', 'pet', 'clientA', 'clientB']))
-            saved = json.loads((config / 'config.json').read_text())
+            saved = json.loads((config / 'config.json').read_text(encoding='utf-8'))
             assert set(saved['profiles']) == {'work', 'pet', 'clientA', 'clientB'}
             for p in [config, config / 'credentials', config / 'config.json', *list((config / 'credentials').glob('*'))]:
                 if os.name != 'nt':
@@ -279,7 +283,7 @@ def main():
             run(['auth:list', 'work', '--config-dir', str(other), '--json'])
             run(['config:list', '--config-dir', str(other), '--json'])
             for path in [config / 'config.json', other / 'config.json']:
-                assert secret not in path.read_text(), 'Secret in metadata'
+                assert secret not in path.read_text(encoding='utf-8'), 'Secret in metadata'
             assert all(hashlib.sha256((binaries / name).read_bytes()).hexdigest() == digest for name, digest in hashes.items())
             assert not list(binaries.glob('credentials')), 'Configuration was written beside binary'
             if os.name == 'nt':
