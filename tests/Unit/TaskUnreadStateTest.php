@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 final class TaskUnreadStateTest extends TestCase
 {
     /** @var array<string, mixed> */
-    private array $counters = ['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
+    private array $counters = ['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
 
     /** @var list<array<string, mixed>> */
     private array $tasks = [];
@@ -47,7 +47,7 @@ final class TaskUnreadStateTest extends TestCase
         $snapshot = $this->snapshot([
             'TASKS_TASK' => [10872 => 2, '10873' => 1, 500 => 4],
             'CHAT_MUTED' => [10874 => 3, 500 => 4, 900 => 1],
-            'TASKS_TASK_UNREAD' => [10872, '10875'],
+            'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [10872, '10875'],
             'CHAT' => [10872 => 99], 'TYPE' => ['ALL' => 5],
         ]);
         self::assertTrue($snapshot->countersComplete);
@@ -59,6 +59,7 @@ final class TaskUnreadStateTest extends TestCase
         self::assertSame(0, $snapshot->counter(10875), 'A manual marker alone is not an unread message.');
         self::assertTrue($snapshot->manuallyMarkedUnread(10875));
         self::assertFalse($snapshot->manuallyMarkedUnread(10873));
+        self::assertNull($snapshot->manuallyMarkedUnread(10874), 'A muted chat may be nested, and marks of nested chats are not listed.');
         self::assertSame(8, $snapshot->processedEntries);
         self::assertSame('2026-11-13T09:00:00Z', $snapshot->observedAt);
         self::assertSame(['source' => 'im.counters.get', 'observedAt' => '2026-11-13T09:00:00Z', 'countersComplete' => true, 'manualMarksComplete' => true, 'processedEntries' => 8, 'entryLimit' => 10000, 'reasons' => []], $snapshot->metadata([]));
@@ -66,23 +67,43 @@ final class TaskUnreadStateTest extends TestCase
 
     public function testAdapterAcceptsEmptyArraysAsEmptySections(): void
     {
-        $snapshot = $this->snapshot(['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]);
+        $snapshot = $this->snapshot(['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]);
         self::assertTrue($snapshot->countersComplete);
         self::assertSame(0, $snapshot->counter(10872));
-        self::assertFalse($snapshot->manuallyMarkedUnread(10872));
+        self::assertNull($snapshot->manuallyMarkedUnread(10872));
         self::assertSame([], $snapshot->reasons);
+    }
+
+    /** Issue #254: task chats of a collab are counted only under the collab chat. */
+    public function testAdapterReadsCountersOfNestedTaskChats(): void
+    {
+        $snapshot = $this->snapshot([
+            'TASKS_TASK' => [10872 => 2], 'CHAT_MUTED' => [11052 => 1], 'TASKS_TASK_UNREAD' => [],
+            'CHANNEL_COMMENT' => [10130 => [11046 => 1, '11048' => 3], 10131 => [], 10132 => [11060 => 2, 10872 => 2]],
+        ]);
+        self::assertTrue($snapshot->countersComplete);
+        self::assertSame([], $snapshot->reasons);
+        self::assertSame([2, 1, 1, 3, 2], array_map($snapshot->counter(...), [10872, 11052, 11046, 11048, 11060]));
+        self::assertSame(0, $snapshot->counter(10130), 'The parent chat ID is not a counter key.');
+        self::assertSame([false, null], [$snapshot->manuallyMarkedUnread(10872), $snapshot->manuallyMarkedUnread(11046)]);
+        self::assertSame(6, $snapshot->processedEntries);
     }
 
     public static function unsupportedCounters(): iterable
     {
-        yield 'task section missing' => [['CHAT_MUTED' => [], 'CHAT' => [10872 => 1], 'TASKS_TASK_UNREAD' => []]];
-        yield 'muted section missing' => [['TASKS_TASK' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'non-empty list instead of a map' => [['TASKS_TASK' => [3, 4], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'boolean counter' => [['TASKS_TASK' => [10872 => true], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'string counter' => [['TASKS_TASK' => [10872 => '1'], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'negative counter' => [['TASKS_TASK' => [10872 => -1], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'invalid chat id' => [['TASKS_TASK' => ['abc' => 1], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
-        yield 'scalar section' => [['TASKS_TASK' => 0, 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'task section missing' => [['CHAT_MUTED' => [], 'CHAT' => [10872 => 1], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'muted section missing' => [['TASKS_TASK' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'non-empty list instead of a map' => [['TASKS_TASK' => [3, 4], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'boolean counter' => [['TASKS_TASK' => [10872 => true], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'string counter' => [['TASKS_TASK' => [10872 => '1'], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'negative counter' => [['TASKS_TASK' => [10872 => -1], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'invalid chat id' => [['TASKS_TASK' => ['abc' => 1], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'nested section missing' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]];
+        yield 'nested section without parents' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [10872 => 1], 'TASKS_TASK_UNREAD' => []]];
+        yield 'nested non-empty list' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [10130 => [3, 4]], 'TASKS_TASK_UNREAD' => []]];
+        yield 'nested invalid parent' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => ['abc' => [10872 => 1]], 'TASKS_TASK_UNREAD' => []]];
+        yield 'nested string counter' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [10130 => [10872 => '1']], 'TASKS_TASK_UNREAD' => []]];
+        yield 'scalar section' => [['TASKS_TASK' => 0, 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]];
     }
 
     #[DataProvider('unsupportedCounters')]
@@ -97,7 +118,7 @@ final class TaskUnreadStateTest extends TestCase
 
     public function testConflictingCountersMakeOnlyThatChatUnknown(): void
     {
-        $snapshot = $this->snapshot(['TASKS_TASK' => [10872 => 2, 5 => 1], 'CHAT_MUTED' => [10872 => 3], 'TASKS_TASK_UNREAD' => []]);
+        $snapshot = $this->snapshot(['TASKS_TASK' => [10872 => 2, 5 => 1], 'CHAT_MUTED' => [10872 => 3], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]);
         self::assertTrue($snapshot->conflict(10872));
         self::assertNull($snapshot->counter(10872));
         self::assertSame(1, $snapshot->counter(5));
@@ -106,9 +127,9 @@ final class TaskUnreadStateTest extends TestCase
 
     public static function unsupportedManualMarks(): iterable
     {
-        yield 'missing' => [['TASKS_TASK' => [], 'CHAT_MUTED' => []]];
-        yield 'map instead of id list' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [10872 => true]]];
-        yield 'invalid id' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [true]]];
+        yield 'missing' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => []]];
+        yield 'map instead of id list' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [10872 => true]]];
+        yield 'invalid id' => [['TASKS_TASK' => [], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [true]]];
     }
 
     #[DataProvider('unsupportedManualMarks')]
@@ -127,7 +148,7 @@ final class TaskUnreadStateTest extends TestCase
             $map[$id] = 1;
         }
 
-        $snapshot = $this->snapshot(['TASKS_TASK' => $map, 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []]);
+        $snapshot = $this->snapshot(['TASKS_TASK' => $map, 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []]);
         self::assertFalse($snapshot->countersComplete);
         self::assertSame(['unread-counter-budget-exhausted', 'manual-unread-state-unavailable'], $snapshot->reasons);
         self::assertSame(1, $snapshot->counter(1));
@@ -177,7 +198,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testUnreadPredicateRunsBeforeTheLimitAndUsesOneSnapshot(): void
     {
         $this->tasks = [...array_map(fn (int $id): array => $this->task($id, 20000 + $id), range(120, 61, -1)), $this->task(60, 10872), $this->task(59, 10874)];
-        $this->counters = ['TASKS_TASK' => [10872 => 1, 777 => 5], 'CHAT_MUTED' => [10874 => 3, 888 => 2], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 1, 777 => 5], 'CHAT_MUTED' => [10874 => 3, 888 => 2], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
         [$run, $api] = $this->listRun(['task:list', '--unread', '--limit', '1']);
         self::assertSame(0, $run->status, $run->stdout . $run->stderr);
         $json = $run->json();
@@ -195,6 +216,24 @@ final class TaskUnreadStateTest extends TestCase
         self::assertSame(['read'], array_values(array_unique(array_column($api->calls, 'effect'))), 'Observation never writes read state.');
     }
 
+    /** Issue #254: a collab task was missing from a run that claimed to be complete. */
+    public function testCollabTaskIsFoundFromTheSameSnapshot(): void
+    {
+        $this->tasks = [$this->task(60, 11046), $this->task(59, 11050), $this->task(58, 10872)];
+        $this->counters = ['TASKS_TASK' => [10872 => 2], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [10130 => [11046 => 1]], 'TASKS_TASK_UNREAD' => []];
+        [$run, $api] = $this->listRun(['task:list', '--unread', '--group-id', '42', '--all']);
+        self::assertSame(0, $run->status, $run->stdout . $run->stderr);
+        $json = $run->json();
+        self::assertSame([
+            60 => ['chatId' => 11046, 'counter' => 1, 'manuallyMarkedUnread' => null],
+            58 => ['chatId' => 10872, 'counter' => 2, 'manuallyMarkedUnread' => false],
+        ], array_column($json['data']['items'], 'chatState', 'id'));
+        self::assertTrue($json['meta']['complete'], 'An unknown manual mark does not make the counters incomplete.');
+        self::assertTrue($json['meta']['unreadState']['countersComplete']);
+        self::assertFalse($json['meta']['unreadState']['manualMarksComplete']);
+        self::assertSame(['im.counters.get', 'tasks.task.list'], $this->methods($api));
+    }
+
     public function testPlainListIsUnchanged(): void
     {
         $this->tasks = [$this->task(60, 10872)];
@@ -209,7 +248,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testServerRouteJoinsTheRest1ChatIdAndCombinesCriteria(): void
     {
         $this->tasks = [$this->task(60, 10872), $this->task(59, 10873), $this->task(58, 10874)];
-        $this->counters = ['TASKS_TASK' => [10872 => 2, 10874 => 1], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [10872, 10873], 'CHAT' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 2, 10874 => 1], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [10872, 10873], 'CHAT' => []];
         [$run, $api] = $this->listRun(['task:list', '--unread', '--group-id', '42', '--status', 'in_progress', '--role', 'responsible', '--all']);
         self::assertSame(0, $run->status, $run->stdout . $run->stderr);
         $json = $run->json();
@@ -240,7 +279,7 @@ final class TaskUnreadStateTest extends TestCase
             59 => ['chat' => null],
             57 => ['chat' => ['id' => 10999, 'entityId' => 1, 'entityType' => 'TASKS_TASK']],
         ];
-        $this->counters = ['TASKS_TASK' => [10872 => 1, 10999 => 4], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 1, 10999 => 4], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
         [$run, $api] = $this->listRun(['task:list', '--unread', '--where', '{"responsibleId":1}', '--all']);
         self::assertSame(3, $run->status, $run->stdout . $run->stderr);
         $json = $run->json();
@@ -254,7 +293,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testUnsupportedSchemaIsPartialEvenWithoutMatches(): void
     {
         $this->tasks = [$this->task(60, 10872)];
-        $this->counters = ['CHAT' => [10872 => 1], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => []];
+        $this->counters = ['CHAT' => [10872 => 1], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => []];
         [$run] = $this->listRun(['task:list', '--unread']);
         self::assertSame(3, $run->status, $run->stdout . $run->stderr);
         $json = $run->json();
@@ -268,7 +307,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testManualSourceUnavailableKeepsTheCounterWithNullMarker(): void
     {
         $this->tasks = [$this->task(60, 10872)];
-        $this->counters = ['TASKS_TASK' => [10872 => 2], 'CHAT_MUTED' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 2], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => []];
         [$run] = $this->listRun(['task:list', '--unread']);
         self::assertSame(3, $run->status, $run->stdout . $run->stderr);
         $json = $run->json();
@@ -280,7 +319,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testConflictDropsOnlyTheConflictingTask(): void
     {
         $this->tasks = [$this->task(60, 10872), $this->task(59, 10873)];
-        $this->counters = ['TASKS_TASK' => [10872 => 1, 10873 => 2], 'CHAT_MUTED' => [10872 => 4], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 1, 10873 => 2], 'CHAT_MUTED' => [10872 => 4], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
         [$run] = $this->listRun(['task:list', '--unread']);
         self::assertSame(3, $run->status, $run->stdout . $run->stderr);
         self::assertSame([59], array_column($run->json()['data']['items'], 'id'));
@@ -322,7 +361,7 @@ final class TaskUnreadStateTest extends TestCase
     public function testPlainColumnsAreUnchangedAndHumanShowsTheCounter(): void
     {
         $this->tasks = [$this->task(60, 10872)];
-        $this->counters = ['TASKS_TASK' => [10872 => 3], 'CHAT_MUTED' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
+        $this->counters = ['TASKS_TASK' => [10872 => 3], 'CHAT_MUTED' => [], 'CHANNEL_COMMENT' => [], 'TASKS_TASK_UNREAD' => [], 'CHAT' => []];
         [$plain] = $this->listRun(['task:list', '--unread'], '--plain');
         self::assertSame(0, $plain->status, $plain->stdout . $plain->stderr);
         self::assertSame("60\tЗадача 60\t1\t42\tpending\t\n", $plain->stdout);

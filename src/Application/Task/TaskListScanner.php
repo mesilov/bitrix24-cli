@@ -338,7 +338,7 @@ final readonly class TaskListScanner
             ...($route instanceof \Bitrix24\CLI\Application\Task\TaskListRoute ? ['listRoute' => $route->metadata()] : []),
             ...($deadlineWindow instanceof \Bitrix24\CLI\Application\Task\DeadlineWindow ? ['deadlineFilter' => [...$deadlineWindow->metadata(), 'groupApplied' => isset($query->where['groupId']) ? 'server' : null]] : []),
             ...array_merge([], ...array_map(static fn (DateWindow $window): array => [$window->field . 'Filter' => $window->metadata()], $query->dateWindows)),
-            ...($snapshot instanceof UnreadCounterSnapshot ? ['unreadState' => $snapshot->metadata($unreadReasons)] : []),
+            ...($snapshot instanceof UnreadCounterSnapshot ? ['unreadState' => $snapshot->metadata($unreadReasons, !array_any($items, static fn (array $item): bool => $item['chatState']['manuallyMarkedUnread'] === null))] : []),
             ...($reason === 'scan-budget-exhausted' ? ['hint' => 'Increase --max-scan to inspect more tasks; --all only removes the output limit. ' . ($title === null ? 'An incomplete scan does not prove that no matching task exists.' : 'An incomplete search does not prove that no duplicate exists.')] : []),
         ], $complete ? 0 : 3);
     }
