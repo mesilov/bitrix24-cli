@@ -23,6 +23,9 @@ final class ChatsMessagesListCommandTest extends TestCase
 
     private int $unreadId = 1;
 
+    /** #257: how far im.dialog.get last_message_id lags behind the newest message. */
+    private int $lag = 0;
+
     private function history(int $count): void
     {
         $this->messages = [];
@@ -35,7 +38,7 @@ final class ChatsMessagesListCommandTest extends TestCase
     {
         if ($method === 'im.dialog.get') {
             return $params['DIALOG_ID'] === 'sg7'
-                ? new ApiResponse(['id' => 500, 'dialog_id' => 'sg7', 'name' => 'Проект', 'type' => 'collab', 'entity_type' => 'SONET_GROUP', 'entity_id' => '7', 'last_message_id' => $this->messages === [] ? 0 : max(array_keys($this->messages))])
+                ? new ApiResponse(['id' => 500, 'dialog_id' => 'sg7', 'name' => 'Проект', 'type' => 'collab', 'entity_type' => 'SONET_GROUP', 'entity_id' => '7', 'last_message_id' => $this->messages === [] ? 0 : max(array_keys($this->messages)) - $this->lag])
                 : throw new Failure('api-error', 'Rejected.', 1, ['apiErrorCode' => 'ACCESS_ERROR']);
         }
 
@@ -67,12 +70,22 @@ final class ChatsMessagesListCommandTest extends TestCase
         [$status, $json, $calls] = $this->invoke(['sg7', ...self::DAY, '--timezone', 'UTC']);
         self::assertSame(0, $status, json_encode($json));
         self::assertSame(range(25, 48), array_column($json['data']['items'], 'id'));
-        self::assertSame(['DIALOG_ID' => 'chat500', 'LAST_ID' => 121, 'LIMIT' => 50], $this->pageCalls($calls)[0]);
-        self::assertSame([121, 71, 21], array_column($this->pageCalls($calls), 'LAST_ID'));
+        self::assertSame(['DIALOG_ID' => 'chat500', 'LAST_ID' => PHP_INT_MAX, 'LIMIT' => 50], $this->pageCalls($calls)[0]);
+        self::assertSame([PHP_INT_MAX, 71, 21], array_column($this->pageCalls($calls), 'LAST_ID'));
         self::assertSame(['complete' => true, 'reason' => null, 'scanned' => 120, 'matched' => 24, 'returned' => 24, 'pages' => 3], array_intersect_key($json['meta'], array_flip(['complete', 'reason', 'scanned', 'matched', 'returned', 'pages'])));
         self::assertSame([['id' => 1, 'name' => 'Анна'], ['id' => 2, 'name' => 'Борис']], $json['data']['authors']);
         self::assertSame(['kind' => 'exact', 'from' => '2026-11-02T00:00:00+00:00', 'to' => '2026-11-03T00:00:00+00:00', 'timezone' => 'UTC'], array_intersect_key($json['data']['period'], array_flip(['kind', 'from', 'to', 'timezone'])));
         self::assertSame(['kind' => 'project', 'chatId' => 500, 'groupId' => 7], array_intersect_key($json['data']['destination'], array_flip(['kind', 'chatId', 'groupId'])));
+    }
+
+    public function testStaleLastMessageIdDoesNotHideTheNewestMessage(): void
+    {
+        $this->history(48);
+        $this->lag = 1;
+        [$status, $json] = $this->invoke(['sg7', ...self::DAY, '--timezone', 'UTC']);
+        self::assertSame(0, $status, json_encode($json));
+        self::assertSame(range(25, 48), array_column($json['data']['items'], 'id'));
+        self::assertTrue($json['meta']['complete']);
     }
 
     public function testBoundaryMessagesFromIncludedToExcluded(): void
@@ -154,7 +167,7 @@ final class ChatsMessagesListCommandTest extends TestCase
         $this->history(120);
         [$status, $json] = $this->invoke(['sg7', '--from', '2026-11-05T00:00:00Z', '--to', '2026-11-06T00:00:00Z'], function (string $method, int $version, array $params) use ($mode): ApiResponse {
             $response = $this->portal($method, $version, $params);
-            if ($method !== 'im.dialog.messages.get' || $params['LAST_ID'] === 121) {
+            if ($method !== 'im.dialog.messages.get' || $params['LAST_ID'] === PHP_INT_MAX) {
                 if ($mode === 'conflict' && $method === 'im.dialog.messages.get') {
                     $rows = $response->result['messages'];
                     $rows[] = [...$rows[0], 'text' => 'изменено'];
@@ -166,7 +179,7 @@ final class ChatsMessagesListCommandTest extends TestCase
 
             return match ($mode) {
                 'error' => throw new Failure('api-error', 'Later page failed.'),
-                default => $this->portal($method, $version, [...$params, 'LAST_ID' => 121]),
+                default => $this->portal($method, $version, [...$params, 'LAST_ID' => PHP_INT_MAX]),
             };
         });
         self::assertSame(3, $status, json_encode($json));

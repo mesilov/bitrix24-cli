@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bitrix24\CLI\Application\Task;
 
+use Bitrix24\CLI\Application\Chat\ChatHistoryScanner;
 use Bitrix24\CLI\Application\Failure;
 use Bitrix24\CLI\Application\OperationResult;
 use Bitrix24\CLI\Application\Task\Port\TaskChatGateway;
@@ -40,6 +41,12 @@ final readonly class ChatSupport
         throw Failure::binding('Message membership is unverified; use task:chat:list to inspect the selected task.', true);
     }
 
+    /** @return int the newest message ID of the chat; 0 for an empty chat */
+    public function newestMessageId(int $chatId): int
+    {
+        return $this->scan($chatId, null, null, 1, 1)->data['items'][0]['id'] ?? 0;
+    }
+
     public function scan(int $chatId, ?int $before, ?int $after, ?int $limit, int $budget, ?int $findId = null): OperationResult
     {
         $items = [];
@@ -50,8 +57,9 @@ final readonly class ChatSupport
         $hasMore = false;
         if ($before === null && $after === null) {
             // Without LAST_ID im.dialog.messages.get returns the window of the first unread
-            // message, not the latest messages; start from the latest message instead.
-            $before = $this->chat->lastMessageId($chatId) + 1;
+            // message, not the latest messages. last_message_id of im.dialog.get may lag behind
+            // the newest message (#257), so the walk starts above any message ID instead.
+            $before = ChatHistoryScanner::FROM_NEWEST;
         }
 
         do {

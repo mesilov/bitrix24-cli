@@ -19,7 +19,7 @@ Scope открывает группу методов, но не даёт пра�
 
 <!-- scope-matrix:start -->
 
-Ревизия манифеста: `594eff1cb074ed7aec7187b93b94638b4bfa111e435fc6b05d7e2e082237af3f`. То же значение `auth:status` показывает в `scopeManifestRevision`. Блок обновляется командой `make scope-matrix`.
+Ревизия манифеста: `ded9a9d65ab075876ae962eb65bbd5c7dcaafdec663864edae21d44250f84c62`. То же значение `auth:status` показывает в `scopeManifestRevision`. Блок обновляется командой `make scope-matrix`.
 
 ### `auth:*`
 
@@ -59,10 +59,10 @@ Scope открывает группу методов, но не даёт пра�
 | `task:add` | `task` / `tasks` | — | — | `tasks.task.add` (1.0), `tasks.task.getFields` (1.0), `tasks.task.add` (3.0), `tasks.task.get` (1.0), `tasks.task.update` (1.0), `tasks.task.list` (3.0) |
 | `task:approve` | `task` / `tasks` | — | — | `tasks.task.get` (3.0), `tasks.task.access.get` (3.0), `tasks.task.approve` (1.0) |
 | `task:assign` | `task` / `tasks` | — | — | `tasks.task.update` (3.0) |
-| `task:chat:delete` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.dialog.get` (1.0), `im.message.delete` (1.0), `im.dialog.messages.get` (1.0) |
+| `task:chat:delete` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.message.delete` (1.0), `im.dialog.messages.get` (1.0) |
 | `task:chat:list` | `task` / `tasks`, `im` | — | `call` — `call.followup.get` | `tasks.task.get` (3.0), `im.dialog.get` (1.0), `im.dialog.messages.get` (1.0), `im.call.get` (1.0), `im.user.list.get` (1.0), `call.followup.get` (3.0) |
-| `task:chat:send` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.dialog.get` (1.0), `tasks.task.chat.message.send` (3.0), `im.dialog.messages.get` (1.0) |
-| `task:chat:update` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.dialog.get` (1.0), `im.message.update` (1.0), `im.dialog.messages.get` (1.0) |
+| `task:chat:send` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `tasks.task.chat.message.send` (3.0), `im.dialog.messages.get` (1.0) |
+| `task:chat:update` | `task` / `tasks`, `im` | — | — | `tasks.task.get` (3.0), `im.message.update` (1.0), `im.dialog.messages.get` (1.0) |
 | `task:checklist:add` | `task` / `tasks` | — | — | `task.checklistitem.add` (1.0) |
 | `task:checklist:item:add` | `task` / `tasks` | — | — | `task.checklistitem.getlist` (1.0), `task.checklistitem.add` (1.0) |
 | `task:checklist:item:complete` | `task` / `tasks` | — | — | `task.checklistitem.getlist` (1.0), `task.checklistitem.complete` (1.0) |

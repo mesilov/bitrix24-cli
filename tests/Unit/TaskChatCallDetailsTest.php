@@ -136,8 +136,8 @@ final class TaskChatCallDetailsTest extends TestCase
         ], $verdicts);
         self::assertSame(['present' => 4, 'absent' => 2, 'leftEarly' => 1, 'unknown' => 0], $inferred['summary']);
         self::assertSame(['found' => 1, 'enriched' => 1, 'unavailable' => 0, 'confirmed' => 0], $json['meta']['calls']);
-        self::assertSame(['tasks.task.get', 'im.dialog.get', 'im.dialog.messages.get', 'im.dialog.get', 'im.call.get', 'call.followup.get', 'im.user.list.get'], array_column($calls, 'method'));
-        self::assertSame(['callId' => 1001], $calls[4]['parameters']);
+        self::assertSame(['tasks.task.get', 'im.dialog.messages.get', 'im.dialog.get', 'im.call.get', 'call.followup.get', 'im.user.list.get'], array_column($calls, 'method'));
+        self::assertSame(['callId' => 1001], $calls[3]['parameters']);
     }
 
     public function testConnectionSecretsNeverReachAnyOutput(): void
@@ -225,12 +225,12 @@ final class TaskChatCallDetailsTest extends TestCase
         self::assertSame(['call', 'text', 'call'], array_column($run->json()['data']['items'], 'kind'));
         self::assertArrayNotHasKey('calls', $run->json()['data']);
         self::assertSame(['found' => 1, 'details' => 'disabled'], $run->json()['meta']['calls']);
-        self::assertSame(['tasks.task.get', 'im.dialog.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
+        self::assertSame(['tasks.task.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
 
         $this->messages = [['id' => 7, 'chat_id' => 456, 'author_id' => 5, 'date' => '2026-11-12T10:00:00+03:00', 'text' => 'привет', 'unread' => false]];
         [$run, $calls] = $this->invoke(['task:chat:list', '123']);
         self::assertSame([[], ['found' => 0, 'enriched' => 0, 'unavailable' => 0, 'confirmed' => 0]], [$run->json()['data']['calls'], $run->json()['meta']['calls']]);
-        self::assertSame(['tasks.task.get', 'im.dialog.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
+        self::assertSame(['tasks.task.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
     }
 
     public function testPlainAndHumanShowKindAndCallSummary(): void

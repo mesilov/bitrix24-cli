@@ -21,13 +21,16 @@ final class TaskChatUnreadWindowTest extends TestCase
 
     private int $unreadId = 10;
 
+    /** #257: how far im.dialog.get last_message_id lags behind the newest message. */
+    private int $lag = 0;
+
     private function portal(string $method, int $version, array $params): ApiResponse
     {
         return match ($method) {
             'tasks.task.get' => new ApiResponse(['item' => ['id' => 123, 'chat' => ['id' => 456, 'entityId' => 123, 'entityType' => 'TASKS_TASK']]]),
-            'im.dialog.get' => new ApiResponse(['id' => 456, 'dialog_id' => 'chat456', 'type' => 'tasksTask', 'last_message_id' => $this->count, 'unread_id' => $this->unreadId, 'counter' => $this->count - $this->unreadId + 1]),
+            'im.dialog.get' => new ApiResponse(['id' => 456, 'dialog_id' => 'chat456', 'type' => 'tasksTask', 'last_message_id' => $this->count - $this->lag, 'unread_id' => $this->unreadId, 'counter' => $this->count - $this->unreadId + 1]),
             'im.dialog.messages.get' => new ApiResponse(['chat_id' => 456, 'messages' => $this->page($params)]),
-            'im.message.update' => new ApiResponse(['result' => true]),
+            'im.message.update', 'im.message.delete' => new ApiResponse(['result' => true]),
             default => throw new \LogicException('Unexpected ' . $method),
         };
     }
@@ -41,7 +44,8 @@ final class TaskChatUnreadWindowTest extends TestCase
         if (isset($params['FIRST_ID'])) {
             $ids = range($params['FIRST_ID'] + 1, min($this->count, $params['FIRST_ID'] + $params['LIMIT']));
         } elseif (isset($params['LAST_ID'])) {
-            $ids = range(min($this->count, $params['LAST_ID'] - 1), max(1, $params['LAST_ID'] - $params['LIMIT']));
+            $newest = min($this->count, $params['LAST_ID'] - 1);
+            $ids = range($newest, max(1, $newest - $params['LIMIT'] + 1));
         } else {
             // Unread window: LIMIT messages from the first unread plus two older ones, more than LIMIT rows.
             $ids = range(min($this->count, $this->unreadId + $params['LIMIT'] - 1), max(1, $this->unreadId - 2));
@@ -64,8 +68,8 @@ final class TaskChatUnreadWindowTest extends TestCase
         [$status, $json, $calls] = $this->invoke(['task:chat:list', '123', '--limit', '3']);
         self::assertSame(0, $status, json_encode($json));
         self::assertSame([118, 119, 120], array_column($json['data']['items'], 'id'));
-        self::assertSame(['tasks.task.get', 'im.dialog.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
-        self::assertSame(['DIALOG_ID' => 'chat456', 'LIMIT' => 3, 'LAST_ID' => 121], $calls[2]['parameters']);
+        self::assertSame(['tasks.task.get', 'im.dialog.messages.get'], array_column($calls, 'method'));
+        self::assertSame(['DIALOG_ID' => 'chat456', 'LIMIT' => 3, 'LAST_ID' => PHP_INT_MAX], $calls[1]['parameters']);
     }
 
     public function testChatListDeclaresUncheckedLegacyCommentsWithoutExtraCalls(): void
@@ -89,6 +93,24 @@ final class TaskChatUnreadWindowTest extends TestCase
         self::assertSame(0, $status, json_encode($json));
         self::assertSame(range(1, 120), array_column($json['data']['items'], 'id'));
         self::assertTrue($json['meta']['complete']);
+    }
+
+    /** #257: observed on the portal 25.12.2026, last_message_id stayed on the previous message until the next one. */
+    public function testStaleLastMessageIdDoesNotHideTheNewestMessage(): void
+    {
+        $this->lag = 1;
+        [$status, $json] = $this->invoke(['task:chat:list', '123', '--all']);
+        self::assertSame(0, $status, json_encode($json));
+        self::assertSame(range(1, 120), array_column($json['data']['items'], 'id'));
+        self::assertTrue($json['meta']['complete']);
+        [$status, $json] = $this->invoke(['task:chat:list', '123', '--limit', '1']);
+        self::assertSame(0, $status, json_encode($json));
+        self::assertSame([120], array_column($json['data']['items'], 'id'));
+        foreach ([['task:chat:update', '123', '--message', '120', '--text', 'Изменено'], ['task:chat:delete', '123', '--message', '120', '--force']] as $argv) {
+            [$status, $json, $calls] = $this->invoke($argv);
+            self::assertSame(0, $status, json_encode($json));
+            self::assertSame(120, end($calls)['parameters']['MESSAGE_ID']);
+        }
     }
 
     public function testUpdateFindsNewestMessageWhileUnreadExist(): void
