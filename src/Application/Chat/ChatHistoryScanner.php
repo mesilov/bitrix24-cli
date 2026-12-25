@@ -13,14 +13,18 @@ use Bitrix24\CLI\Application\Task\CalendarInstant;
 /**
  * Reads a period of chat history with bounded LAST_ID pagination.
  *
- * The walk starts at last_message_id + 1: without LAST_ID the API returns the window of
- * the first unread message, not the latest messages. Message dates are not proven to be
+ * The walk starts above any message ID: without LAST_ID the API returns the window of the
+ * first unread message, and last_message_id of im.dialog.get may lag behind the newest
+ * message until the next one is sent (#257). Message dates are not proven to be
  * monotonic by ID, so the walk never stops on an old timestamp: complete means the start
  * of the available history was reached; otherwise the result is partial.
  */
 final readonly class ChatHistoryScanner
 {
     public const PAGE = 50;
+
+    /** LAST_ID above any message ID: im.dialog.messages.get returns the newest messages. */
+    public const FROM_NEWEST = PHP_INT_MAX;
 
     public function __construct(private ChatDialogGateway $dialogs, private RuntimeState $state)
     {
@@ -30,12 +34,7 @@ final readonly class ChatHistoryScanner
     public function scan(array $resolved, MessagePeriod $period, ?int $limit, int $budget): OperationResult
     {
         $chatId = (int) $resolved['destination']['chatId'];
-        $last = $resolved['dialog']['last_message_id'] ?? null;
-        if ((!is_int($last) && (!is_string($last) || !ctype_digit($last))) || (int) $last < 0) {
-            throw new Failure('api-error', 'im.dialog.get did not return last_message_id for the selected chat.');
-        }
-
-        $lastId = (int) $last + 1;
+        $lastId = self::FROM_NEWEST;
         $seen = [];
         $items = [];
         $users = [];

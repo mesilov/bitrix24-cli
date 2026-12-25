@@ -28,11 +28,14 @@ final class TaskChatSendReadbackTest extends TestCase
 
     private bool $readFails = false;
 
+    /** #257: overrides last_message_id of im.dialog.get when it lags behind the newest message. */
+    private ?int $staleLastId = null;
+
     private function portal(string $method, int $version, array $params): ApiResponse
     {
         return match ($method) {
             'tasks.task.get' => new ApiResponse(['item' => ['id' => 123, 'chat' => $this->chat]]),
-            'im.dialog.get' => new ApiResponse(['id' => 456, 'dialog_id' => 'chat456', 'last_message_id' => max([0, ...array_column($this->messages, 'id')])]),
+            'im.dialog.get' => new ApiResponse(['id' => 456, 'dialog_id' => 'chat456', 'last_message_id' => $this->staleLastId ?? max([0, ...array_column($this->messages, 'id')])]),
             'tasks.task.chat.message.send' => $this->accept(),
             'im.dialog.messages.get' => $this->page($params),
             'im.message.update' => new ApiResponse(['result' => true]),
@@ -100,9 +103,21 @@ final class TaskChatSendReadbackTest extends TestCase
         self::assertTrue($operation['confirmed']);
         self::assertSame(['status' => 'verified', 'messageId' => 13, 'chatId' => 456, 'baselineMessageId' => 11, 'scanned' => 3, 'candidates' => [13]], $json['data']['readback']);
         self::assertTrue($json['meta']['complete']);
-        self::assertSame(['tasks.task.get', 'im.dialog.get', 'tasks.task.chat.message.send', 'im.dialog.messages.get'], array_column($calls, 'method'));
+        self::assertSame(['tasks.task.get', 'im.dialog.messages.get', 'tasks.task.chat.message.send', 'im.dialog.messages.get'], array_column($calls, 'method'));
         self::assertSame(['fields' => ['taskId' => 123, 'text' => 'Договор готов']], $calls[2]['parameters']);
         self::assertSame(['DIALOG_ID' => 'chat456', 'LIMIT' => 50, 'FIRST_ID' => 11], $calls[3]['parameters']);
+    }
+
+    public function testStaleLastMessageIdDoesNotMakeAnOlderTwinACandidate(): void
+    {
+        // #257: the baseline is the newest message itself, not last_message_id of im.dialog.get.
+        $this->messages = [$this->message(10, 2, 'Задача создана'), $this->message(11, 1, 'Договор готов')];
+        $this->staleLastId = 10;
+        $this->onSend = [$this->message(12, 1, 'Договор готов')];
+        [$status, $json, $calls] = $this->invoke(['task:chat:send', '123', '--text', 'Договор готов']);
+        self::assertSame(0, $status, json_encode($json));
+        self::assertSame(['status' => 'verified', 'messageId' => 12, 'chatId' => 456, 'baselineMessageId' => 11, 'scanned' => 1, 'candidates' => [12]], $json['data']['readback']);
+        self::assertSame(1, $this->sends($calls));
     }
 
     public function testMultilineTextMatchesAfterLineEndingNormalization(): void
@@ -180,7 +195,7 @@ final class TaskChatSendReadbackTest extends TestCase
         [$status, $json, $calls] = $this->invoke(['task:chat:send', '123', '--text', 'Hello', '--dry-run']);
         self::assertSame(0, $status, json_encode($json));
         self::assertSame(['tasks.task.get'], array_column($calls, 'method'));
-        self::assertSame(['im.dialog.get', 'tasks.task.chat.message.send', 'im.dialog.messages.get'], array_column($json['data']['plan']['steps'], 'method'));
+        self::assertSame(['im.dialog.messages.get', 'tasks.task.chat.message.send', 'im.dialog.messages.get'], array_column($json['data']['plan']['steps'], 'method'));
     }
 
     public function testUpdateReturnsChatAndMessageIds(): void

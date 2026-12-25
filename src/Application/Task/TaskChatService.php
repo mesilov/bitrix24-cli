@@ -28,10 +28,10 @@ final readonly class TaskChatService
 
     public function listRoutes(?ListTaskChatRequest $request = null): array
     {
-        $routes = [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.get', 1, 'read'), new Route('im.dialog.messages.get', 1, 'read')];
+        $routes = [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.messages.get', 1, 'read')];
         if (!$request instanceof ListTaskChatRequest || $request->callDetails) {
             // Requested only when the window contains call messages; call.followup.get is optional (scope call).
-            return [...$routes, new Route('im.call.get', 1, 'read'), new Route('im.user.list.get', 1, 'read'), new Route('call.followup.get', 3, 'read')];
+            return [...$routes, new Route('im.dialog.get', 1, 'read'), new Route('im.call.get', 1, 'read'), new Route('im.user.list.get', 1, 'read'), new Route('call.followup.get', 3, 'read')];
         }
 
         return $routes;
@@ -78,12 +78,12 @@ final readonly class TaskChatService
 
     public function sendRoutes(): array
     {
-        return [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.get', 1, 'read'), new Route('tasks.task.chat.message.send', 3, 'write'), new Route('im.dialog.messages.get', 1, 'read')];
+        return [new Route('tasks.task.get', 3, 'read'), new Route('tasks.task.chat.message.send', 3, 'write'), new Route('im.dialog.messages.get', 1, 'read')];
     }
 
     /**
      * tasks.task.chat.message.send answers only true (#223). The task chat binding is proven
-     * before the write, the latest message ID is remembered right before it, and afterwards
+     * before the write, the newest message ID is remembered right before it, and afterwards
      * the only newer message of the connection user with the sent text is taken as the sent
      * one. Any other readback outcome is reported as incomplete; the send is never repeated.
      */
@@ -91,14 +91,14 @@ final readonly class TaskChatService
     {
         $chatId = $this->support->chatId($request->taskId);
         $plan = [
-            Plan::step($request->taskId, 'im.dialog.get', 1, 'read', ['dialogId' => 'chat' . $chatId, 'readback' => 'baseline last_message_id']),
+            Plan::step($request->taskId, 'im.dialog.messages.get', 1, 'read', ['dialogId' => 'chat' . $chatId, 'readback' => 'baseline = newest message ID']),
             Plan::step($request->taskId, 'tasks.task.chat.message.send', 3, 'write', ['text' => $request->text], 2),
             Plan::step($request->taskId, 'im.dialog.messages.get', 1, 'read', ['dialogId' => 'chat' . $chatId, 'readback' => 'FIRST_ID = baseline, authorId = connection user, same text'], 3),
         ];
 
         return new PreparedOperation($plan, function () use ($request, $chatId): OperationResult {
             $authorId = $this->currentUser->id();
-            $baseline = $this->chat->lastMessageId($chatId);
+            $baseline = $this->support->newestMessageId($chatId);
             $this->chat->send($request->taskId, $request->text);
             $readback = $this->readback($chatId, $baseline, $authorId, $request->text);
             $verified = $readback['status'] === 'verified';
@@ -158,7 +158,7 @@ final readonly class TaskChatService
 
     public function updateRoutes(): array
     {
-        return [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.get', 1, 'read'), new Route('im.dialog.messages.get', 1, 'read'), new Route('im.message.update', 1, 'write')];
+        return [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.messages.get', 1, 'read'), new Route('im.message.update', 1, 'write')];
     }
 
     public function update(UpdateTaskChatMessageRequest $request): PreparedOperation
@@ -175,7 +175,7 @@ final readonly class TaskChatService
 
     public function deleteRoutes(): array
     {
-        return [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.get', 1, 'read'), new Route('im.dialog.messages.get', 1, 'read'), new Route('im.message.delete', 1, 'delete')];
+        return [new Route('tasks.task.get', 3, 'read'), new Route('im.dialog.messages.get', 1, 'read'), new Route('im.message.delete', 1, 'delete')];
     }
 
     public function delete(DeleteTaskChatMessageRequest $request): PreparedOperation
